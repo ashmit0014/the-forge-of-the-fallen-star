@@ -221,12 +221,11 @@ ${css}
   </div>
 </div>
 
-<button id="skipIntro" class="action-chip hud" type="button">
-  <span class="lbl">Skip Assembly</span>
-  <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.8L8.5 8L3.5 12.2M8.5 3.8L13 8L8.5 12.2" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
-</button>
-
 <div id="dockWrap" class="hud">
+  <button id="skipIntro" class="action-chip" type="button">
+    <span class="lbl">Skip Assembly</span>
+    <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.8L8.5 8L3.5 12.2M8.5 3.8L13 8L8.5 12.2" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
   <nav id="dock" aria-label="Simulation controls">
     <div id="drawerView" class="drawer" role="region" aria-label="Explore viewpoints and structures">
       <div class="dr-head">Overview Framing</div>
@@ -300,7 +299,9 @@ if (isMain) {
   const html = buildHtmlTemplate(css, jsBundle);
 
   const outIndex = path.join(ROOT, 'index.html');
+  const outStandalone = path.join(ROOT, '..', 'the-forge-of-the-fallen-star.html');
   fs.writeFileSync(outIndex, html, 'utf8');
+  fs.writeFileSync(outStandalone, html, 'utf8');
 
   console.log(`[OK] Built self-contained index.html (${(Buffer.byteLength(html, 'utf8') / 1024).toFixed(1)} KB)`);
 }

@@ -114,7 +114,7 @@ body.ui-hidden .hud {
   pointer-events: none;
 }
 
-/* Editorial Masthead with Generous Feathered Contrast Scrim & Flush Left/Right Rails */
+/* Editorial Masthead — Seamless Floating Typography (ZERO clipped rectangle!) */
 #masthead {
   position: relative;
   pointer-events: none;
@@ -127,13 +127,13 @@ body.ui-hidden .hud {
 #masthead::before {
   content: '';
   position: absolute;
-  inset: -26px -72px -36px -26px;
+  inset: -44px -110px -56px -44px;
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 100% 100% at 34% 28%,
-    rgba(4, 6, 11, 0.86) 0%,
-    rgba(4, 6, 11, 0.62) 58%,
+    closest-side at 42% 44%,
+    rgba(4, 6, 11, 0.42) 0%,
+    rgba(4, 6, 11, 0.16) 52%,
     rgba(4, 6, 11, 0) 100%
   );
 }
@@ -145,7 +145,7 @@ body.ui-hidden .hud {
   line-height: 1.18;
   color: var(--ink);
   white-space: nowrap;
-  text-shadow: 0 2px 16px rgba(4, 6, 11, 0.94);
+  text-shadow: 0 2px 14px rgba(2, 4, 10, 0.96), 0 0 6px rgba(2, 4, 10, 0.92);
 }
 #statusRow {
   width: 100%;
@@ -948,19 +948,17 @@ body.conv-locked .dock-grp.lockable {
 }
 
 #skipIntro {
-  position: fixed;
-  bottom: 74px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 36;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  pointer-events: auto;
+  margin-bottom: 10px;
+  display: none;
 }
 #skipIntro.show {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  display: inline-flex;
+}
+/* Never let Skip Assembly sit on top of ANY open card or Explore drawer */
+body.mobile-card-open #skipIntro,
+body.mobile-drawer-open #skipIntro {
+  display: none !important;
 }
 
 #restoreUI {
@@ -1093,7 +1091,6 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     from { opacity: 0; transform: translate(-50%, 6px); }
     to   { opacity: 1; transform: translate(-50%, 0); }
   }
-  #skipIntro { bottom: 160px; }
 }
 
 /* Short viewport safety (e.g. 1280x720) */
@@ -1107,34 +1104,34 @@ body.ui-hidden #restoreUI { display: inline-flex; }
   #topRight { max-height: calc(100vh - 184px); }
 }
 
-/* Mobile Layout (<= 640px): compact header + bottom-sheet infographics leaving the 3D star wide open! */
+/* Mobile Layout (<= 640px): slim header + compact bottom sheets leaving real Chrome viewport wide open! */
 @media (max-width: 640px) {
-  :root { --h-ctrl: 44px; }
+  :root { --h-ctrl: 42px; }
   #topBar {
     left: 10px;
     right: 10px;
-    top: max(10px, env(safe-area-inset-top));
+    top: max(8px, env(safe-area-inset-top));
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 5px;
   }
-  #masthead { width: 100%; max-width: 100%; gap: 3px; }
-  #masthead h1 { font-size: 18px; white-space: normal; }
+  #masthead { width: 100%; max-width: 100%; gap: 2px; }
+  #masthead h1 { font-size: 17px; white-space: normal; }
   #topRight {
     align-items: stretch;
     width: 100%;
     max-height: none;
-    gap: 6px;
+    gap: 5px;
   }
-  #topTools { justify-content: space-between; width: 100%; padding: 3px; }
+  #topTools { justify-content: space-between; width: 100%; padding: 2px; }
   #flowLegend {
     justify-content: center;
     width: 100%;
-    padding: 6px 10px;
+    padding: 5px 10px;
     gap: 10px;
   }
 
-  /* Bottom-Sheet Infographics: never cover the middle 3D viewport! */
+  /* Compact Bottom-Sheet Infographics: never cover the middle 3D viewport even inside real Chrome mobile bars! */
   .side-card,
   #aboutCard,
   #inspectCard,
@@ -1146,12 +1143,12 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     z-index: 45;
     width: auto;
     max-width: none;
-    max-height: min(44vh, 340px);
-    padding: 13px 15px;
+    max-height: min(40vh, 285px);
+    padding: 12px 14px;
     box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.72);
   }
   #inspectCard {
-    max-height: min(36vh, 250px);
+    max-height: min(33vh, 220px);
   }
   .side-card.open {
     animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1161,26 +1158,44 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     to   { opacity: 1; transform: translateY(0); }
   }
   .card-head {
-    padding-bottom: 9px;
+    padding-bottom: 8px;
     gap: 8px;
+    align-items: center;
   }
-  .card-kicker { margin-bottom: 2px; }
-  .card-title { font-size: 16px; }
+  .card-head > div:first-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .card-kicker {
+    margin-bottom: 1px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-title {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ic-actions { gap: 3px; }
   .side-card .ico-btn {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
   .ic-desc {
-    margin-top: 9px;
+    margin-top: 8px;
     font-size: 12.5px;
-    line-height: 1.46;
+    line-height: 1.44;
   }
-  /* Horizontal multi-column stat row inside mobile Inspect sheet keeps total height ultra-slim (~170px)! */
+  /* Horizontal multi-column stat row inside mobile Inspect sheet keeps total height ultra-slim (~160px)! */
   .ic-list {
-    margin-top: 10px;
-    padding-top: 9px;
+    margin-top: 9px;
+    padding-top: 8px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
     gap: 8px;
   }
   .ic-row {
@@ -1197,14 +1212,14 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     font-size: 12px;
   }
   .about-copy {
-    margin-top: 10px;
-    gap: 8px;
+    margin-top: 9px;
+    gap: 7px;
     font-size: 12.5px;
-    line-height: 1.48;
+    line-height: 1.45;
   }
   .about-keys {
-    margin-top: 12px;
-    padding-top: 10px;
+    margin-top: 10px;
+    padding-top: 9px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px 12px;
   }
@@ -1234,7 +1249,7 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
-    padding: 5px;
+    padding: 4px;
   }
   .d-div { display: none; }
   .dock-grp {
@@ -1265,15 +1280,14 @@ body.ui-hidden #restoreUI { display: inline-flex; }
     width: 100%;
     max-width: 100%;
     transform: none;
-    padding: 12px 14px;
-    max-height: min(34vh, 250px);
+    padding: 11px 13px;
+    max-height: min(35vh, 240px);
   }
   @keyframes drawerIn {
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-  .mini-seg button { height: 36px; }
-  #skipIntro { bottom: 168px; }
+  .mini-seg button { height: 34px; }
 }
 
 /* Landscape mobile phones (short height <= 500px): tuck dock while side card is open so zero overlap occurs! */
