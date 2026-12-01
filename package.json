@@ -10,5 +10,5 @@
     "build": "node build.mjs",
     "verify": "node tests/verify_kinematics.mjs"
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

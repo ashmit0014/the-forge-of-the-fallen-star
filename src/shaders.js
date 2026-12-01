@@ -664,7 +664,7 @@ void main() {
 }
 `;
 
-/** Physically Differentiated Voxel-Coherent Energy & Quasar Outflow Shader (Modes 0..4) */
+/** Physically Differentiated Voxel-Coherent Energy & Quasar Outflow Shader (Modes 0..5) */
 export const RIBBON_VS = GLSL_HEAD + `
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aSide;
@@ -674,11 +674,14 @@ uniform mat4 uVP;
 out vec2 vUV;
 flat out float vMode;
 out vec4 vCol;
+out float vDepth;
 void main() {
   vUV = aUVMode.xy;
   vMode = aUVMode.z;
   vCol = aCol;
-  gl_Position = uVP * vec4(aPos + aSide * aUVMode.y, 1.0);
+  vec4 clip = uVP * vec4(aPos + aSide * aUVMode.y, 1.0);
+  vDepth = clip.w;
+  gl_Position = clip;
 }
 `;
 
@@ -686,19 +689,22 @@ export const RIBBON_FS = GLSL_HEAD + GLSL_COMMON + `
 in vec2 vUV;
 flat in float vMode;
 in vec4 vCol;
+in float vDepth;
 out vec4 oColor;
 void main() {
   float u = vUV.x, v = vUV.y;
   float av = abs(v);
   if (av >= 0.995) discard;
+  // Soft near-camera fade prevents blinding lens clipping when zooming into beams or poles
+  float nearFade = smoothstep(8.0, 40.0, vDepth);
+  if (nearFade < 0.004) discard;
   // C2-smooth radial falloff across ENTIRE [0..1] width -> value, 1st & 2nd derivatives hit EXACT 0.0 at |v|=1!
-  // Mathematically eliminates any visible quad border or shoulder crease against deep space!
   float tRad   = clamp(1.0 - av, 0.0, 1.0);
   float envSoft = tRad * tRad * tRad;          // Ultra-feather outer halo envelope
   float envMid  = tRad * tRad;                 // Smooth mid-plasma envelope
 
   float ends = smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u);
-  float intensity = vCol.a;
+  float intensity = vCol.a * nearFade;
   // Rich physical blackbody outer chroma prevents muddy grey outer glow!
   vec3 satCol  = pow(max(vCol.rgb, vec3(0.015)), vec3(1.85));
   vec3 hotCore = mix(vCol.rgb, vec3(1.0, 0.99, 0.96), 0.84);
@@ -724,20 +730,20 @@ void main() {
     col = (satCol * mantle * 1.45 + vCol.rgb * core * 0.85 + hotCore * core * 0.78) * k;
     alpha = clamp((core * 0.92 + mantle * 0.50) * k, 0.0, 1.0);
   } else if (vMode < 2.5) {
-    // MODE 2: Ethereal Cathedral-Light Axial Aura / Stabilizer Plume (ultra-feather C2 fade — ZERO solid pillar edges!)
-    float auraEnds = smoothstep(0.0, 0.09, u) * pow(max(0.0, 1.0 - u), 1.85);
-    float breath = 0.80 + 0.20 * sin(u * 7.0 - uTime * 2.0);
+    // MODE 2: Ethereal Golden Harmonic Convergence Resonance Shaft (long exponential fade past max zoom-out!)
+    float auraEnds = smoothstep(0.0, 0.025, u) * exp(-u * 2.85) * smoothstep(1.0, 0.78, u);
+    float breath = 0.80 + 0.20 * sin(u * 16.0 + uTime * 2.2);
     float core = exp(-v * v * 28.0) * envSoft * breath;
     float halo = exp(-v * v * 5.0) * envSoft * tRad * (0.45 + 0.25 * breath);
     float k = auraEnds * intensity;
     col = (satCol * halo * 1.25 + vCol.rgb * core * 0.92 + hotCore * core * 0.42) * k;
     alpha = clamp((core * 0.78 + halo * 0.40) * k, 0.0, 1.0);
   } else if (vMode < 3.5) {
-    // MODE 3: Showstopper Seamless Bipolar Quasar Outflow (C2-smooth zero border + vibrant chromatic mantle + crisp Mach diamonds!)
-    float fadeOut = smoothstep(0.0, 0.032, u) * pow(max(0.0, 1.0 - u), 1.05) * smoothstep(1.0, 0.62, u);
-    float flow1 = fbm2(vec2(u * 13.0 - uTime * 6.8, v * 1.55));
-    float flow2 = fbm2(vec2(u * 24.0 - uTime * 11.4, v * 2.6 + 1.7));
-    float machWave = pow(0.5 + 0.5 * cos(u * 26.0 - uTime * 7.6), 8.0) * exp(-u * 1.35);
+    // MODE 3: Seamless Deep-Space Bipolar Quasar Outflow (extends past max zoom-out with smooth exponential tail!)
+    float fadeOut = smoothstep(0.0, 0.008, u) * exp(-u * 2.25) * smoothstep(1.0, 0.72, u);
+    float flow1 = fbm2(vec2(u * 34.0 - uTime * 7.2, v * 1.55));
+    float flow2 = fbm2(vec2(u * 60.0 - uTime * 11.8, v * 2.6 + 1.7));
+    float machWave = pow(0.5 + 0.5 * cos(u * 72.0 - uTime * 8.2), 8.0) * exp(-u * 4.6);
     float pinchV = v / (1.0 + machWave * 0.34);
 
     float core   = exp(-pinchV * pinchV * 58.0) * envMid * (0.95 + 0.32 * flow1 + 2.25 * machWave);
@@ -747,7 +753,7 @@ void main() {
 
     col = (satCol * sheath * 1.75 + vCol.rgb * mantle * 1.32 + hotCore * core * 1.35) * k;
     alpha = clamp((core * 0.92 + mantle * 0.56 + sheath * 0.28) * k, 0.0, 1.0);
-  } else {
+  } else if (vMode < 4.5) {
     // MODE 4: Diagnostic Energy-Flow Directional Comet-Tail Wavelets (crisp even with bloom/effects OFF!)
     float phase4 = fract(uTime * 1.25 - u * 4.2);
     float head = exp(-pow(phase4 * 12.0, 2.0));
@@ -758,6 +764,14 @@ void main() {
     float k = ends * intensity;
     col = (satCol * sheath * 1.20 + vCol.rgb * core * 1.15 + hotCore * core * head * 0.85) * k;
     alpha = clamp((core + sheath) * k, 0.0, 1.0);
+  } else {
+    // MODE 5: 3D Concentric Polar Aperture Vortex Iris (clean circular plasma crown when viewed from top/bottom!)
+    float swirl = 0.72 + 0.28 * sin(u * 25.1327 - uTime * 4.6 + v * 3.0);
+    float core = exp(-v * v * 16.0) * envMid * swirl;
+    float halo = exp(-v * v * 4.2) * envSoft * (0.55 + 0.45 * swirl);
+    float k = intensity;
+    col = (satCol * halo * 1.35 + vCol.rgb * core * 1.05 + hotCore * core * 0.72) * k;
+    alpha = clamp((core * 0.90 + halo * 0.45) * k, 0.0, 1.0);
   }
 
   if (alpha < 0.003) discard;

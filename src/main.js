@@ -185,8 +185,12 @@ function createRibbonBuilder(maxVerts = 56000) {
       const sl = V3.len(side);
       const wBase = lerp(widthStart, widthEnd, u);
       const w = taperEnds ? wBase * (0.45 + 0.55 * sin(u * PI)) : wBase;
-      if (sl < 1e-4) side = [0, w, 0];
-      else side = V3.scale(side, w / sl);
+      if (sl < 1e-4) {
+        const ref = abs(tang[1]) < 0.85 * max(1e-4, V3.len(tang)) ? [0, 1, 0] : [1, 0, 0];
+        const fb = V3.cross(tang, ref);
+        const fbl = V3.len(fb);
+        side = fbl > 1e-5 ? V3.scale(fb, w / fbl) : [w, 0, 0];
+      } else side = V3.scale(side, w / sl);
 
       if (prevPos) {
         const uPrev = (i - 1) / segs;
@@ -215,6 +219,64 @@ function createRibbonBuilder(maxVerts = 56000) {
     pushQuadStrip(pts, w0, w1, r, g, b, intensity, mode, eye, taperEnds);
   }
 
+  /** Twist-free vertical axial column using ONE constant horizontal billboard normal (ZERO top/bottom bowtie twist!) */
+  function addAxialColumn(p0, p1, w0, w1, r, g, b, intensity, mode, segs, eye) {
+    if (segs < 1 || count + segs * 6 > maxVerts || intensity <= 0.002) return;
+    const hLen = Math.hypot(eye[0], eye[2]);
+    // Perpendicular to horizontal view direction in XZ plane (steady from horizon all the way to poles!)
+    const sx = hLen > 1e-3 ? (-eye[2] / hLen) : 1.0;
+    const sz = hLen > 1e-3 ? (eye[0] / hLen) : 0.0;
+    const pushV = (pos, w, uu, vv) => {
+      const o = count * 13;
+      data[o] = pos[0]; data[o + 1] = pos[1]; data[o + 2] = pos[2];
+      data[o + 3] = sx * w; data[o + 4] = 0; data[o + 5] = sz * w;
+      data[o + 6] = uu; data[o + 7] = vv; data[o + 8] = mode;
+      data[o + 9] = r; data[o + 10] = g; data[o + 11] = b; data[o + 12] = intensity;
+      count++;
+    };
+    let prevPos = p0, prevW = w0, prevU = 0;
+    for (let i = 1; i <= segs; i++) {
+      const u = i / segs;
+      const p = V3.lerp(p0, p1, u);
+      const w = lerp(w0, w1, u);
+      pushV(prevPos, prevW, prevU, -1);
+      pushV(prevPos, prevW, prevU,  1);
+      pushV(p,       w,     u,     -1);
+      pushV(prevPos, prevW, prevU,  1);
+      pushV(p,       w,     u,      1);
+      pushV(p,       w,     u,     -1);
+      prevPos = p; prevW = w; prevU = u;
+    }
+  }
+
+  /** Flat XZ-plane circular polar plasma iris ring (renders crisp vortex aperture when viewing from top/bottom!) */
+  function addHorizontalRing(center, radius, width, r, g, b, intensity, mode, segs = 36) {
+    if (segs < 6 || count + segs * 6 > maxVerts || intensity <= 0.002) return;
+    const pushV = (px, py, pz, rx, rz, uu, vv) => {
+      const o = count * 13;
+      data[o] = px; data[o + 1] = py; data[o + 2] = pz;
+      data[o + 3] = rx; data[o + 4] = 0; data[o + 5] = rz;
+      data[o + 6] = uu; data[o + 7] = vv; data[o + 8] = mode;
+      data[o + 9] = r; data[o + 10] = g; data[o + 11] = b; data[o + 12] = intensity;
+      count++;
+    };
+    let prevX = center[0] + radius, prevZ = center[2], prevRx = width, prevRz = 0, prevU = 0;
+    for (let i = 1; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * TAU;
+      const ca = cos(a), sa = -sin(a);
+      const px = center[0] + ca * radius, pz = center[2] + sa * radius;
+      const rx = ca * width, rz = sa * width;
+      pushV(prevX, center[1], prevZ, prevRx, prevRz, prevU, -1);
+      pushV(prevX, center[1], prevZ, prevRx, prevRz, prevU,  1);
+      pushV(px,    center[1], pz,    rx,     rz,     u,     -1);
+      pushV(prevX, center[1], prevZ, prevRx, prevRz, prevU,  1);
+      pushV(px,    center[1], pz,    rx,     rz,     u,      1);
+      pushV(px,    center[1], pz,    rx,     rz,     u,     -1);
+      prevX = px; prevZ = pz; prevRx = rx; prevRz = rz; prevU = u;
+    }
+  }
+
   function addPolyline(pts, w0, w1, r, g, b, intensity, mode, eye, taperEnds = false) {
     pushQuadStrip(pts, w0, w1, r, g, b, intensity, mode, eye, taperEnds);
   }
@@ -233,7 +295,7 @@ function createRibbonBuilder(maxVerts = 56000) {
     pushQuadStrip(pts, width, width, r, g, b, intensity, mode, eye, true);
   }
 
-  return { data, get count() { return count; }, clear, addLine, addPolyline, addArc };
+  return { data, get count() { return count; }, clear, addLine, addAxialColumn, addHorizontalRing, addPolyline, addArc };
 }
 
 function createParticleBuilder(maxCount = 3400) {
@@ -262,14 +324,14 @@ function getInspectionData(id, inst, sim) {
 
   if (id === 'star') {
     const desc = sim.convActive
-      ? 'Burning steadily at full scale inside the aligned sixteen-piece Sovereign Vessel while the surrounding rings hold open around it.'
+      ? 'Held steady in golden equilibrium while the sixteen-piece Sovereign Vessel locks around it, reforging the dying core and restoring the forge’s reserve.'
       : activePhase === 2
-        ? 'Swollen beyond the closed inner-ring boundary with dark sunspots and straight radial flares that push the surrounding structure outward.'
+        ? 'Swollen beyond the closed inner-ring boundary with dark sunspots and straight radial flares that force the surrounding structure outward.'
         : activePhase === 3
-          ? 'Cooled down to its compact ember state, letting both inner rings clasp tightly into unbroken circles.'
+          ? 'Cooled down to a dim, compact ember—the decaying state that the surrounding forge works to prevent through repeated cycles and Convergence.'
           : activePhase === 0
-            ? 'Warming and expanding into a dense amber core, parting the inner rings and drawing perimeter drones inward.'
-            : 'Holding bright blue-white balance inside the closed inner rings with active surface currents.';
+            ? 'Warming and expanding into an amber core, parting the inner rings and drawing perimeter drones inward to steady the shell.'
+            : 'Holding bright blue-white balance inside the closed inner rings while calm inner-ring currents steadily charge the Sovereign Vessel.';
     const scaleLabel = sim.starScale < 1.02 ? 'Contracted' : sim.starScale < 1.32 ? 'Balanced' : sim.starScale < 1.65 ? 'Expanded' : 'Overextended';
     return {
       category: 'Central Core',
@@ -293,8 +355,8 @@ function getInspectionData(id, inst, sim) {
         category: 'Core Stabilizers',
         title: spec ? spec.label : 'Harmonic Vane',
         body: sim.convActive
-          ? 'One of six symmetrical curved blades unfurled cleanly between the vertical staves during full alignment.'
-          : 'One of six symmetrical curved blades suspended above and below the equator. They lean inward in calm phases and brace outward during eruptions.',
+          ? 'One of six mirrored blades unfurled between the vertical staves, balancing the golden harmonic field as the Vessel reforges the star.'
+          : 'One of six symmetrical curved blades suspended above and below the equator. They lean inward in calm phases and brace outward against solar flares.',
         stats: [
           { k: 'Layout', v: '6 mirrored blades' },
           { k: 'Posture', v: sim.convActive ? 'Unfurled' : activePhase === 2 ? 'Wide flare' : 'Balanced tilt' },
@@ -307,12 +369,12 @@ function getInspectionData(id, inst, sim) {
       category: 'Inner Assembly',
       title: spec && idx > 0 ? spec.label : 'Sovereign Vessel',
       body: sim.convActive
-        ? 'All sixteen carved pale-stone segments—six vertical staves, four polar collars, and six mirrored vanes—have locked into a single unified form around the star.'
-        : 'Sixteen carved pale-stone segments drifting close to the star. Calm currents from the inner ring slowly charge them until all sixteen lock together into one form.',
+        ? 'All sixteen pale-stone segments have locked into a single resonant crucible around the star—channeling golden polar resonance to rekindle the core and surge reserve back into the vaults.'
+        : 'Sixteen carved pale-stone segments orbiting close to the star. Calm inner-ring currents charge them toward Convergence, when all sixteen lock together to reforge and stabilize the star.',
       stats: [
         { k: 'Segments', v: sim.convActive ? '16 locked in unison' : '16 orbiting' },
         { k: 'Clear relays', v: sim.annealLinks.length ? `${sim.annealLinks.length} active` : 'Waiting for calm' },
-        { k: 'Position', v: 'Inner shell' }
+        { k: 'Purpose', v: 'Star stabilization' }
       ],
       focus: { tgt: [...vp], dist: 78 }
     };
@@ -388,20 +450,22 @@ function getInspectionData(id, inst, sim) {
   if (id === 'polarLoom') {
     const pIdx = inst === 1 ? 1 : 0;
     const poleName = pIdx === 1 ? 'South Polar Loom' : 'North Polar Loom';
-    const act = sim.dischargeFlow > 0.08
-      ? 'Channeling stored energy through its suspended crystal focus ring into a bright vertical outflow column.'
-      : sim.dischargeBuild > 0.08
-        ? 'Spinning up and aligning its focal crown ahead of Discharge.'
-        : sim.stabilizeVent > 0.08
-          ? 'Releasing excess reserve safely above the pole.'
-          : 'Turning steadily in quiet standby directly over the pole.';
+    const act = sim.convActive
+      ? 'Channeling soft golden harmonic resonance inward through its crystal focal ring to help reforge the aligned star.'
+      : sim.dischargeFlow > 0.08
+        ? 'Venting excess stored vault energy outward as a sharp blue-white plasma beam.'
+        : sim.dischargeBuild > 0.08
+          ? 'Spinning up and aligning its focal crown ahead of outward Discharge.'
+          : sim.stabilizeVent > 0.08
+            ? 'Releasing excess reserve safely above the pole.'
+            : 'Turning steadily in quiet standby directly over the pole.';
     return {
       category: 'North & South Crowns',
       title: poleName,
-      body: `Twin tiered crowns suspended directly over the star’s poles, each centered on a four-spoke crystal focus ring. ${act}`,
+      body: `Twin tiered crowns suspended directly over the star’s poles, each centered on a four-spoke crystal ring. ${act}`,
       stats: [
         { k: 'Position', v: pIdx === 1 ? 'South pole' : 'North pole' },
-        { k: 'Output state', v: sim.dischargeFlow > 0.08 ? 'Firing column' : sim.dischargeBuild > 0.08 ? 'Charging' : 'Standby' },
+        { k: 'Output state', v: sim.convActive ? 'Golden resonance' : sim.dischargeFlow > 0.08 ? 'Blue-white beam' : sim.dischargeBuild > 0.08 ? 'Charging' : 'Standby' },
         { k: 'Vault feeds', v: `${sim.polarFeeds.length} active` }
       ],
       focus: { tgt: [0, (pIdx === 1 ? -1 : 1) * sim.polarY, 0], dist: 122 }
@@ -797,18 +861,33 @@ async function boot() {
 
   function syncOverlayPanels() {
     const inspectOpen = openPanel === 'inspect' && !!sim.inspectedId;
+    const optionsOpen = openPanel === 'options';
     $('aboutCard').classList.toggle('open', openPanel === 'about');
-    $('optionsCard').classList.toggle('open', openPanel === 'options');
+    $('optionsCard').classList.toggle('open', optionsOpen);
     $('inspectCard').classList.toggle('open', inspectOpen);
     $('btnAbout').classList.toggle('panel-open', openPanel === 'about');
     $('btnAbout').setAttribute('aria-expanded', String(openPanel === 'about'));
-    $('btnMore').classList.toggle('panel-open', openPanel === 'options');
-    $('btnMore').setAttribute('aria-expanded', String(openPanel === 'options'));
+    $('btnMore').classList.toggle('open', optionsOpen);
+    $('btnMore').setAttribute('aria-expanded', String(optionsOpen));
     $('drawerView').classList.toggle('open', viewDrawerOpen);
     $('btnView').classList.toggle('open', viewDrawerOpen);
     $('btnView').setAttribute('aria-expanded', String(viewDrawerOpen));
-    document.body.classList.toggle('mobile-card-open', !!(openPanel === 'about' || openPanel === 'options' || inspectOpen));
-    document.body.classList.toggle('mobile-drawer-open', !!viewDrawerOpen);
+    document.body.classList.toggle('mobile-card-open', !!(openPanel === 'about' || inspectOpen));
+    document.body.classList.toggle('mobile-drawer-open', !!(viewDrawerOpen || optionsOpen));
+    requestAnimationFrame(syncScrollCues);
+  }
+
+  function syncScrollCues() {
+    for (const id of ['optBody', 'drawerView']) {
+      const el = $(id);
+      if (!el) continue;
+      const more = el.scrollHeight > el.clientHeight + 4 && (el.scrollTop + el.clientHeight) < (el.scrollHeight - 4);
+      el.classList.toggle('has-more', more);
+    }
+  }
+  for (const id of ['optBody', 'drawerView']) {
+    const el = $(id);
+    if (el) el.addEventListener('scroll', syncScrollCues, { passive: true });
   }
 
   function closeOverlays(restoreFocus = false) {
@@ -826,6 +905,10 @@ async function boot() {
     if (restoreFocus && trig && typeof trig.focus === 'function') trig.focus();
   }
 
+  function wrapTargetYawNear(targetYaw, refYaw) {
+    return refYaw + (((targetYaw - refYaw + PI) % TAU + TAU) % TAU - PI);
+  }
+
   function selectView(id) {
     const v = VIEWS.find(x => x.id === id) || VIEWS[0];
     cam.activeView = v.id;
@@ -833,7 +916,7 @@ async function boot() {
     cam.userControlling = false;
     cam.tDist = v.id === 'overview' ? sim.radii.overviewDist : v.dist;
     if (!v.track || v.track === 'pole') {
-      cam.tYaw = v.yaw;
+      cam.tYaw = wrapTargetYawNear(v.yaw, cam.yaw);
       cam.tPitch = v.pitch;
       cam.tTgt = [...v.tgt];
     }
@@ -888,7 +971,7 @@ async function boot() {
     cam.tDist = d.focus.dist;
     const radial = [d.focus.tgt[0], 0, d.focus.tgt[2]];
     if (V3.len(radial) > 10) {
-      cam.tYaw = Math.atan2(-radial[2], radial[0]) + 0.48;
+      cam.tYaw = wrapTargetYawNear(Math.atan2(-radial[2], radial[0]) + 0.48, cam.yaw);
       cam.tPitch = 0.22;
     }
     markDirty();
@@ -1159,9 +1242,10 @@ async function boot() {
     closeOverlays(false);
     replayIntro(sim, reducedMotion);
     selectView('overview');
+    updateHUD();
     markDirty(true);
   });
-  $('skipIntro').addEventListener('click', () => { skipIntro(sim); markDirty(); });
+  $('skipIntro').addEventListener('click', () => { skipIntro(sim); updateHUD(); markDirty(); });
   $('icPrev').addEventListener('click', () => cycleInspect(-1));
   $('icNext').addEventListener('click', () => cycleInspect(1));
   $('icFocus').addEventListener('click', focusInspected);
@@ -1213,7 +1297,7 @@ async function boot() {
   let downPos = null, dragged = false, lastPinch = 0, lastCenter = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button, shift: e.shiftKey });
     if (ptrs.size === 1) { downPos = { x: e.clientX, y: e.clientY }; dragged = false; }
     else {
@@ -1279,7 +1363,7 @@ async function boot() {
     markDirty();
   }, { passive: false });
 
-  window.addEventListener('resize', () => { resizeTargets(); markDirty(); });
+  window.addEventListener('resize', () => { resizeTargets(); syncScrollCues(); markDirty(); });
   document.addEventListener('visibilitychange', () => {
     if (audio.onVisibilityChange) audio.onVisibilityChange(document.hidden);
     if (!document.hidden) { lastNow = performance.now(); markDirty(true); }
@@ -1577,6 +1661,11 @@ async function boot() {
     }
 
     const activeDis = max(sim.dischargeFlow, sim.dischargeBuild * 0.68);
+    // Spherical camera elevation (0 at equator, 1 dead overhead at North/South pole)
+    const camElev = abs(cam.eye[1]) / max(1, V3.len(cam.eye));
+    const poleSideFade = smoothstep(0.965, 0.66, camElev);
+    const poleTopFade  = smoothstep(0.50, 0.86, camElev);
+
     if (activeDis > 0.04 && sim.asm.polarLoom > 0.8 && !sim.convActive && (deco || showDiag)) {
       const dPow = sim.dischargeFlow * env.jetScale;
       const bPow = sim.dischargeBuild * env.jetScale;
@@ -1590,13 +1679,24 @@ async function boot() {
         const yStarPole = sgn * (starR - 0.5);
         const extractStr = max(dPow, bPow * 0.94);
 
-        // Stage 1: ONE sculpted tapered hourglass plasma funnel rising straight from star pole INTO the Polar Loom's central crystal focal hub!
-        ribbons.addLine([0, yStarPole, 0], pHub, 13.0 * coreScale, 3.8 * coreScale, jetCol[0], jetCol[1], jetCol[2], extractStr * 0.88, showDiag ? 4 : 1, 18, cam.eye, false);
-        ribbons.addLine([0, yStarPole, 0], pHub, 3.6 * coreScale, 1.35 * coreScale, 1.0, 0.98, 0.94, extractStr * 1.32, 1, 16, cam.eye, false);
+        // Stage 1: Twist-free tapered hourglass plasma funnel from star pole INTO Polar Loom crystal hub!
+        if (poleSideFade > 0.01) {
+          ribbons.addAxialColumn([0, yStarPole, 0], pHub, 13.0 * coreScale, 3.8 * coreScale, jetCol[0], jetCol[1], jetCol[2], extractStr * 0.88 * poleSideFade, showDiag ? 4 : 1, 18, cam.eye);
+          ribbons.addAxialColumn([0, yStarPole, 0], pHub, 3.6 * coreScale, 1.35 * coreScale, 1.0, 0.98, 0.94, extractStr * 1.32 * poleSideFade, 1, 16, cam.eye);
+        }
+        // Top/Bottom 3D Concentric Polar Aperture Vortex Iris (replaces flat ribbon cleanly when viewing down the pole!)
+        if (poleTopFade > 0.01 && (deco || showDiag)) {
+          const irisStr = extractStr * poleTopFade;
+          const pulse = 0.86 + 0.14 * sin(sim.time * 5.4);
+          ribbons.addHorizontalRing(pHub, 7.4 * coreScale, 4.2 * coreScale, jetCol[0], jetCol[1], jetCol[2], irisStr * 0.92 * pulse, 5, 40);
+          ribbons.addHorizontalRing(pHub, 3.4 * coreScale, 2.4 * coreScale, 1.0, 0.99, 0.96, irisStr * 1.18 * pulse, 5, 32);
+          ribbons.addHorizontalRing([0, pHub[1] + sgn * 8.0, 0], 11.5 * coreScale, 6.0 * coreScale, jetCol[0], jetCol[1], jetCol[2], irisStr * 0.44, 5, 40);
+        }
         if (deco) {
           // Crisp luminous crystal focus flare anchored right inside the 4-spoke central crystal hub!
-          particles.add(pHub[0], pHub[1], pHub[2], 4.2 * coreScale, 1.0, 0.98, 0.95, clamp(extractStr, 0.3, 1.0) * 0.95);
-          particles.add(pHub[0], pHub[1], pHub[2], 7.2 * coreScale, jetCol[0], jetCol[1], jetCol[2], clamp(extractStr, 0.25, 0.9) * 0.55);
+          const hubBoost = 1.0 + poleTopFade * 0.65;
+          particles.add(pHub[0], pHub[1], pHub[2], 4.2 * coreScale * hubBoost, 1.0, 0.98, 0.95, clamp(extractStr, 0.3, 1.0) * 0.95);
+          particles.add(pHub[0], pHub[1], pHub[2], 7.8 * coreScale * hubBoost, jetCol[0], jetCol[1], jetCol[2], clamp(extractStr, 0.25, 0.9) * 0.62);
           // Compact glowing vortex sparks drawn upward along the funnel into the focal hub
           for (let f = 0; f < 16; f++) {
             const fp = ((sim.time * (0.95 + (f % 3) * 0.18) + f / 16) % 1.0);
@@ -1607,38 +1707,41 @@ async function boot() {
           }
         }
 
-        // Stage 2: Seamless Gaussian Bipolar Outflow Jet (ZERO rectangular edges, ZERO muddy grey halo, 60 crisp tiny voxel sparks per pole!)
+        // Stage 2: Deep-Space Bipolar Quasar Outflow Jet (twist-free axial column extending past max zoom-out 960!)
         if (dPow > 0.04) {
-          const jetLen = 520.0 * (0.46 + 0.54 * clamp(dPow, 0, 1.18));
+          const jetLen = 2100.0 * (0.68 + 0.32 * clamp(dPow, 0, 1.15));
           const yFar   = pHub[1] + sgn * jetLen;
-          // Layer 1: Richly saturated ionized synchrotron outer glow (C2-smooth zero border!)
-          ribbons.addLine(pHub, [0, yFar, 0], 14.0 * coreScale, 56.0 * coreScale, jetCol[0], jetCol[1], jetCol[2], dPow * 0.42, showDiag ? 4 : 3, 30, cam.eye, false);
-          // Layer 2: Supersonic plasma mantle with crisp Mach-diamond shock compressions
-          ribbons.addLine(pHub, [0, yFar, 0], 6.4 * coreScale, 19.5 * coreScale, jetCol[0], jetCol[1], jetCol[2], dPow * 1.02, showDiag ? 4 : 3, 30, cam.eye, false);
-          // Layer 3: Razor-hot collimated axial core
-          ribbons.addLine(pHub, [0, yFar, 0], 1.85 * coreScale, 3.4 * coreScale, 1.0, 0.99, 0.96, dPow * 1.40, 3, 28, cam.eye, false);
+          if (poleSideFade > 0.01) {
+            const sf = dPow * poleSideFade;
+            // Layer 1: Richly saturated ionized synchrotron outer glow (fades smoothly past max zoom-out!)
+            ribbons.addAxialColumn(pHub, [0, yFar, 0], 14.0 * coreScale, 118.0 * coreScale, jetCol[0], jetCol[1], jetCol[2], sf * 0.42, showDiag ? 4 : 3, 42, cam.eye);
+            // Layer 2: Supersonic plasma mantle with crisp Mach-diamond shock compressions
+            ribbons.addAxialColumn(pHub, [0, yFar, 0], 6.4 * coreScale, 42.0 * coreScale, jetCol[0], jetCol[1], jetCol[2], sf * 1.02, showDiag ? 4 : 3, 42, cam.eye);
+            // Layer 3: Razor-hot collimated axial core
+            ribbons.addAxialColumn(pHub, [0, yFar, 0], 1.9 * coreScale, 6.2 * coreScale, 1.0, 0.99, 0.96, sf * 1.40, 3, 38, cam.eye);
+          }
 
           if (deco) {
-            // 60 tiny crisp faceted voxel sparks per pole streaming helically up the outflow (120 total!)
-            for (let e = 0; e < 60; e++) {
-              const spd = 0.55 + (e % 5) * 0.14;
-              const ep = ((sim.time * spd + e * 0.01667) % 1.0);
+            // 68 tiny crisp faceted voxel sparks per pole streaming helically up the outflow into deep space!
+            for (let e = 0; e < 68; e++) {
+              const spd = 0.46 + (e % 5) * 0.12;
+              const ep = ((sim.time * spd + e * 0.0147) % 1.0);
               const ea = e * 2.39996 + sim.time * (1.8 + (e % 3) * 0.6) * sgn;
               const spread = (e % 7 === 0) ? 0.34 : (0.58 + (e % 4) * 0.30);
-              const er = (1.6 + pow(ep, 0.88) * 18.0 * spread) * coreScale;
-              const ey = pHub[1] + sgn * (3.0 + pow(ep, 1.18) * jetLen * 0.82);
-              const esz = lerp(1.15, 0.48, ep) * coreScale;
+              const er = (1.6 + pow(ep, 0.88) * 26.0 * spread) * coreScale;
+              const ey = pHub[1] + sgn * (3.0 + pow(ep, 1.32) * jetLen * 0.62);
+              const esz = lerp(1.18, 0.45, ep) * coreScale;
               const hot = e % 3 === 0 ? 0.55 : 0.85;
-              particles.add(cos(ea) * er, ey, -sin(ea) * er, esz, lerp(1.0, jetCol[0], ep * hot), lerp(0.98, jetCol[1], ep * hot), lerp(0.95, jetCol[2], ep * hot), dPow * (1.0 - ep * 0.85) * 0.92);
+              particles.add(cos(ea) * er, ey, -sin(ea) * er, esz, lerp(1.0, jetCol[0], ep * hot), lerp(0.98, jetCol[1], ep * hot), lerp(0.95, jetCol[2], ep * hot), dPow * Math.exp(-ep * 2.1) * 0.92);
             }
           }
         }
         // Stage 3: Soft Thermal Aftermath Wake
-        if (sim.dischargeAftermath > 0.05 && dPow < 0.35 && deco) {
-          const af = sim.dischargeAftermath * (1.0 - dPow * 2.2);
+        if (sim.dischargeAftermath > 0.05 && dPow < 0.35 && deco && poleSideFade > 0.01) {
+          const af = sim.dischargeAftermath * (1.0 - dPow * 2.2) * poleSideFade;
           if (af > 0.04) {
-            const yWake = pHub[1] + sgn * 185.0;
-            ribbons.addLine(pHub, [0, yWake, 0], 4.8, 16.0, jetCol[0], jetCol[1], jetCol[2], af * 0.40, 2, 16, cam.eye, false);
+            const yWake = pHub[1] + sgn * 480.0;
+            ribbons.addAxialColumn(pHub, [0, yWake, 0], 4.8, 28.0, jetCol[0], jetCol[1], jetCol[2], af * 0.40, 2, 20, cam.eye);
           }
         }
       }
@@ -1722,16 +1825,21 @@ async function boot() {
       }
 
       if (deco) {
-        // Soft continuous golden axial aura passing cleanly THROUGH both Polar Loom crystal focal hubs and fading seamlessly to 0.0 in deep space!
+        // Soft continuous golden axial resonance shaft extending cleanly past max zoom-out (twist-free!)
         for (const sgn of [1, -1]) {
           const pIdx  = sgn > 0 ? 0 : 1;
           const pHub  = M4.transformPoint(tr.polarLooms[pIdx], POLAR_LOOM_SPEC.focalHubLocalPos);
           const pStar = [0, sgn * (starR - 0.5), 0];
-          const pFar  = [0, pHub[1] + sgn * 215.0, 0];
-          // Continuous feather-soft cathedral-light shaft from Star Pole -> through Crystal Focal Hub -> fading gently into deep space!
-          ribbons.addLine(pStar, pFar, 12.0 * cStr, 36.0 * cStr, goldC[0], goldC[1], goldC[2], awk * 0.24 * breath, 2, 24, cam.eye, false);
-          ribbons.addLine(pStar, pFar, 2.8 * cStr, 9.0 * cStr, warmW[0], warmW[1], warmW[2], awk * 0.30 * breath, 2, 20, cam.eye, false);
-          particles.add(pHub[0], pHub[1], pHub[2], 3.2 * awk, warmW[0], warmW[1], warmW[2], awk * 0.76 * breath);
+          const pFar  = [0, pHub[1] + sgn * 1550.0, 0];
+          if (poleSideFade > 0.01) {
+            ribbons.addAxialColumn(pStar, pFar, 12.0 * cStr, 86.0 * cStr, goldC[0], goldC[1], goldC[2], awk * 0.28 * breath * poleSideFade, 2, 34, cam.eye);
+            ribbons.addAxialColumn(pStar, pFar, 2.8 * cStr, 20.0 * cStr, warmW[0], warmW[1], warmW[2], awk * 0.34 * breath * poleSideFade, 2, 28, cam.eye);
+          }
+          if (poleTopFade > 0.01) {
+            ribbons.addHorizontalRing(pHub, 7.6 * cStr, 4.0 * cStr, goldC[0], goldC[1], goldC[2], awk * 0.62 * breath * poleTopFade, 5, 36);
+            ribbons.addHorizontalRing(pHub, 3.6 * cStr, 2.2 * cStr, warmW[0], warmW[1], warmW[2], awk * 0.78 * breath * poleTopFade, 5, 30);
+          }
+          particles.add(pHub[0], pHub[1], pHub[2], 3.4 * awk * (1 + poleTopFade * 0.5), warmW[0], warmW[1], warmW[2], awk * 0.78 * breath);
         }
 
         // 96 slow-rising crystalline golden voxel motes ascending through the full-size golden star & 16-piece Vessel!
@@ -1752,6 +1860,7 @@ async function boot() {
 
   // ── 4. THROTTLED, MEANINGFUL ARIA-LIVE HUD UPDATES + CONVERGENCE APPROACHING GAUGE ──
   let lastStateText = '', lastReserveText = '', lastNoteText = '', lastCaLabel = '', lastCaPct = '', lastHudTime = -1;
+  let lastStatusMode = '', lastConvUiLock = null, swapTimer = null;
   function updateHUD() {
     let activePhase = 0;
     for (let p = 1; p < 4; p++) if (sim.phaseWeights[p] > sim.phaseWeights[activePhase]) activePhase = p;
@@ -1768,15 +1877,16 @@ async function boot() {
 
     let nextText = '';
     let nextReserve = `Reserve ${resPct}%`;
+    const statusMode = sim.convActive ? 'conv' : (!sim.introDone ? 'intro' : 'live');
     if (sim.convActive) {
       const actText = sim.convAborting ? 'Releasing'
         : sim.convAct === 1 ? 'Stillness'
         : sim.convAct === 2 ? 'Vessel Assembly'
         : sim.convAct === 3 ? 'Awakening' : 'Uncoupling';
       nextText = `Convergence · ${actText}`;
-      nextReserve = sim.convAct === 4 || sim.convAborting ? 'Releasing' : 'Aligned';
+      nextReserve = sim.convAct === 4 || sim.convAborting ? `Reserve ${resPct}%` : 'Core Lock';
     } else if (!sim.introDone) {
-      const pctStep = Math.floor((sim.introT / INTRO_DURATION) * 10) * 10;
+      const pctStep = min(100, Math.round((sim.introT / INTRO_DURATION) * 100));
       nextText = 'Orbital Assembly';
       nextReserve = `${pctStep}%`;
     } else if (sim.dischargeQueued) {
@@ -1786,6 +1896,19 @@ async function boot() {
     } else {
       nextText = `${phaseText} · ${STAGE_NAMES[sim.stage]}`;
     }
+
+    // Smooth gentle dissolve when crossing major status modes (Orbital Assembly -> Live -> Convergence)
+    if (lastStatusMode && statusMode !== lastStatusMode && !reducedMotion) {
+      const row = $('statusRow');
+      if (row) {
+        row.classList.remove('status-swap');
+        void row.offsetWidth;
+        row.classList.add('status-swap');
+        if (swapTimer) clearTimeout(swapTimer);
+        swapTimer = setTimeout(() => row.classList.remove('status-swap'), 420);
+      }
+    }
+    lastStatusMode = statusMode;
 
     if (nextText !== lastStateText) {
       $('stateText').textContent = nextText;
@@ -1816,7 +1939,7 @@ async function boot() {
     caEl.classList.toggle('imminent', !sim.convActive && sim.vesselCharge >= 0.80);
     if (showCa) {
       const lbl = sim.convActive
-        ? (sim.convAct === 4 || sim.convAborting ? 'Alignment releasing' : 'Sovereign alignment active')
+        ? (sim.convAct === 4 || sim.convAborting ? 'Alignment releasing' : 'Reforging fallen star')
         : (sim.vesselCharge >= 0.80 ? 'Convergence approaching' : 'Alignment building');
       const pctNum = sim.convActive && sim.convAct < 4 && !sim.convAborting ? 100 : chargePct;
       const pctStr = `${pctNum}%`;
@@ -1827,20 +1950,26 @@ async function boot() {
 
     // Real Convergence Lock: disables clicks, hover, and keyboard focus cleanly during active Convergence
     const convUiLock = sim.convActive && (sim.convAct < 4 || sim.convBlend > 0.14);
-    document.body.classList.toggle('conv-locked', convUiLock);
+    const lockChanged = convUiLock !== lastConvUiLock;
+    if (lockChanged) {
+      lastConvUiLock = convUiLock;
+      document.body.classList.toggle('conv-locked', convUiLock);
+    }
 
     for (const b of phaseGroup.querySelectorAll('button')) {
       const isAct = Number(b.dataset.idx) === sim.requestedPhase;
       b.classList.toggle('active', isAct);
       b.setAttribute('aria-pressed', String(isAct));
-      b.disabled = convUiLock;
-      if (convUiLock) {
-        b.setAttribute('aria-disabled', 'true');
-        b.tabIndex = -1;
-        if (document.activeElement === b) b.blur();
-      } else {
-        b.removeAttribute('aria-disabled');
-        b.removeAttribute('tabindex');
+      if (lockChanged) {
+        b.disabled = convUiLock;
+        if (convUiLock) {
+          b.setAttribute('aria-disabled', 'true');
+          b.tabIndex = -1;
+          if (document.activeElement === b) b.blur();
+        } else {
+          b.removeAttribute('aria-disabled');
+          b.removeAttribute('tabindex');
+        }
       }
     }
     for (const b of stageGroup.querySelectorAll('button')) {
@@ -1849,14 +1978,16 @@ async function boot() {
       b.classList.toggle('active', isAct);
       b.setAttribute('aria-pressed', String(isAct));
       b.classList.toggle('queued', !convUiLock && sim.dischargeQueued && idx === 3);
-      b.disabled = convUiLock;
-      if (convUiLock) {
-        b.setAttribute('aria-disabled', 'true');
-        b.tabIndex = -1;
-        if (document.activeElement === b) b.blur();
-      } else {
-        b.removeAttribute('aria-disabled');
-        b.removeAttribute('tabindex');
+      if (lockChanged) {
+        b.disabled = convUiLock;
+        if (convUiLock) {
+          b.setAttribute('aria-disabled', 'true');
+          b.tabIndex = -1;
+          if (document.activeElement === b) b.blur();
+        } else {
+          b.removeAttribute('aria-disabled');
+          b.removeAttribute('tabindex');
+        }
       }
     }
     $('skipIntro').classList.toggle('show', !sim.introDone);
@@ -1937,30 +2068,30 @@ async function boot() {
         const cp = sim.trans.colPos[0];
         const a = Math.atan2(-cp[2], cp[0]);
         cam.tTgt = [...cp];
-        cam.tYaw = a + 2.28;
+        cam.tYaw = wrapTargetYawNear(a + 2.28, cam.yaw);
         cam.tPitch = 0.22;
       } else if (cam.trackMode === 'vane') {
         const vp = sim.trans.vesselPos[10];
         const a = Math.atan2(-vp[2], vp[0]);
         cam.tTgt = [...vp];
-        cam.tYaw = a + 0.58;
+        cam.tYaw = wrapTargetYawNear(a + 0.58, cam.yaw);
         cam.tPitch = 0.20;
       } else if (cam.trackMode === 'pole') {
         cam.tTgt = [0, sim.polarY - 18, 0];
       } else if (cam.trackMode === 'star') {
         cam.tTgt = [0, 0, 0];
         cam.tDist = damp(cam.tDist, max(105, getStarPhysicalRadius(sim.starScale) * 3.8), 2.0, camDt);
-        cam.tYaw = sim.ringInner.prec - PI * 0.45;
+        cam.tYaw = wrapTargetYawNear(sim.ringInner.prec - PI * 0.45, cam.yaw);
         cam.tPitch = 0.50;
       } else if (cam.trackMode === 'vessel') {
         cam.tTgt = [0, 2, 0];
-        cam.tYaw = HERO_AZ + (reducedMotion ? 0 : sin(sim.time * 0.06) * 0.10);
+        cam.tYaw = wrapTargetYawNear(HERO_AZ + (reducedMotion ? 0 : sin(sim.time * 0.06) * 0.10), cam.yaw);
         cam.tPitch = 0.16;
       } else if (cam.trackMode === 'vaultA') {
         const cPos = sim.trans.vaultCrucibles[1];
         const a = Math.atan2(-cPos[2], cPos[0]);
         cam.tTgt = V3.scale(cPos, 0.58);
-        cam.tYaw = a + 0.55;
+        cam.tYaw = wrapTargetYawNear(a + 0.55, cam.yaw);
         cam.tPitch = 0.24;
       } else if (sim.convActive && !cam.userControlling && cam.activeView === 'overview' && !reducedMotion) {
         let dY = ((HERO_AZ - cam.tYaw + PI) % TAU + TAU) % TAU - PI;
@@ -1976,11 +2107,11 @@ async function boot() {
       ? lerp(1.0, 1.56, clamp((0.78 - aspect) / 0.34, 0, 1))
       : 1.0;
     const goalDist = cam.tDist * portraitPad;
-    // Shortest-arc angular wrapping eliminates rapid multi-turn camera spins when switching viewpoints!
-    const dYaw = ((cam.tYaw - cam.yaw + PI) % TAU + TAU) % TAU - PI;
+    // Unwrapped continuous yaw delta so fast desktop drags never cross +/-pi and reverse direction!
+    const dYaw = cam.tYaw - cam.yaw;
     const camMoving = abs(dYaw) > 3e-4 || abs(cam.pitch - cam.tPitch) > 3e-4 || abs(cam.dist - goalDist) > 0.08 || V3.dist(cam.tgt, cam.tTgt) > 0.08;
     if (camMoving) {
-      const kCam = reducedMotion ? 16.0 : (cam.userControlling ? 8.5 : 3.2);
+      const kCam = reducedMotion ? 16.0 : (cam.userControlling ? 14.0 : 3.2);
       const stepT = 1 - Math.exp(-kCam * camDt);
       cam.yaw += dYaw * stepT;
       cam.pitch = damp(cam.pitch, cam.tPitch, kCam, camDt);
@@ -2205,10 +2336,10 @@ async function boot() {
       gl.depthMask(true);
     }
 
-    // ── PASS 3: DUAL-FILTER BLOOM ──
+    // ── PASS 3: DUAL-FILTER BLOOM (truly independent from Corona & plasma toggle!) ──
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(gpu.emptyVao);
-    const useBloom = quality.effectsOn && quality.bloomOn;
+    const useBloom = quality.bloomOn;
     if (useBloom) {
       let srcTex = gpu.sceneCol, srcW = gpu.sceneW, srcH = gpu.sceneH;
       const bd = gpu.progs.bloomDown;
@@ -2254,7 +2385,8 @@ async function boot() {
     gl.uniform2f(pt.u.uRes, gpu.sceneW, gpu.sceneH);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    if (now - lastHudTime > 160) {
+    const hudInterval = sim.introDone ? 160 : 55;
+    if (now - lastHudTime > hudInterval) {
       updateHUD();
       lastHudTime = now;
     }

@@ -16,13 +16,16 @@
          into physical 3D focus and roll off naturally with distance.
    - Resilient Procedural Fallback: Plays dark D-Phrygian contrabass/organ
      synthesis instantaneously while decoding (~120ms) or if audio_assets.js is
-     omitted (MIT-only build), crossfading smoothly once decoded buffers arrive.
+     omitted (procedural-only build), crossfading smoothly once decoded buffers arrive.
    - Strict Lifecycle Safety: Cancelable smooth fades before ctx.suspend() on
      pause / mute / tab visibility change; cumulative voice/gain limiting.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { max, min, clamp, lerp, smoothstep, sin, cos, abs, PI, V3 } from './math.js';
-import { AUDIO_ASSETS } from './audio_assets.js';
+/* @esm-optional-assets-start */
+let AUDIO_ASSETS = null;
+try { ({ AUDIO_ASSETS } = await import('./audio_assets.js')); } catch {}
+/* @esm-optional-assets-end */
 
 // Precomputed 64-sample true equal-power crossfade curves (sin^2 + cos^2 == 1 -> ZERO volume dip or seam!)
 const EQ_FADE_IN = new Float32Array(64);

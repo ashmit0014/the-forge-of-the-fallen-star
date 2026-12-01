@@ -11,3 +11,4 @@ scratch/
 dist/
 tests/.audio_audit_out/
 .audio_stems_local/
+src/audio_assets.js

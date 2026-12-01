@@ -238,6 +238,8 @@ export function createSimulation(reducedMotion = false, occLib = null) {
 
     // 16-Piece 6-Fold Symmetrical Sovereign Vessel & Stately 50s Convergence Awakening
     vesselSpin: 0.0,
+    vesselConvDelta: new Float32Array(VESSEL_SPECS.length),
+    vesselConvLocked: false,
     vesselCharge: 0.26,
     convActive: false,
     convAborting: false,
@@ -245,6 +247,7 @@ export function createSimulation(reducedMotion = false, occLib = null) {
     convClock: 0,
     convBlend: 0,
     convAct: 0,
+    convActNoted: 0,
     convBreath: 0,
     convAwaken: 0,         // 0..1 smooth Act 3 living awakening envelope (molten gold wave + living motion!)
     convUnifiedSpin: 0,    // Stately slow unified rotation of the assembled 16-piece Vessel
@@ -504,9 +507,12 @@ export function replayIntro(sim, reducedMotion = false) {
   sim.convClock = 0;
   sim.convBlend = 0;
   sim.convAct = 0;
+  sim.convActNoted = 0;
   sim.convAwaken = 0;
   sim.convUnifiedSpin = 0;
   sim.convTilt = 0;
+  if (sim.vesselConvDelta) sim.vesselConvDelta.fill(0);
+  sim.vesselConvLocked = false;
   sim.introT = reducedMotion ? INTRO_DURATION : 0;
   sim.introDone = reducedMotion;
   sim.introSkipSpeed = 1;
@@ -721,9 +727,11 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
         sim.convClock = 0;
         sim.convBlend = 0;
         sim.convAct = 0;
+        sim.convActNoted = 0;
         sim.convAwaken = 0;
         sim.convTilt = 0;
         sim.convUnifiedSpin = 0;
+        sim.vesselConvLocked = false;
         sim.postAbortStage = 0;
         if (hooks && hooks.onConvergenceEnd) hooks.onConvergenceEnd(sim);
       }
@@ -731,22 +739,37 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
       sim.convClock += dt;
       const act1Dur = sim.convVariant === 'tempered' ? 12.0 : 10.5; // Act 1: Unhurried stillness & opening
       const act2End = act1Dur + 13.5;                               // Act 2: Slow gravitational assembly of 16-piece Vessel
-      const act3End = act2End + 14.5;                               // Act 3: Living Awakening (full-size golden star + unified breathing/precession)
-      const act4End = act3End + 15.0;                               // Act 4: Extra-graceful 15s unmaking & C2-continuous orbital release!
+      const act3End = act2End + 14.5;                               // Act 3: Living Awakening (reforging the fallen star)
+      const act4End = act3End + 15.0;                               // Act 4: Graceful 15s uncoupling & reserve surge into vaults!
       sim.divertedFlow = damp(sim.divertedFlow, 0.90 * (1 - smoothstep(act3End - 2.0, act4End - 1.0, sim.convClock)), 1.4, dt);
 
       if (sim.convClock < act1Dur) {
         sim.convAct = 1;
+        if (sim.convActNoted < 1) {
+          sim.convActNoted = 1;
+          sim.stageTransitionLabel = 'Rings halting for core alignment';
+          sim.stageTransitionAlpha = 1.0;
+        }
         sim.convBlend = smootherstep(0.0, act1Dur, sim.convClock) * 0.30;
         sim.convAwaken = 0;
         sim.convTilt = damp(sim.convTilt, 0, 2.0, dt);
       } else if (sim.convClock < act2End) {
         sim.convAct = 2;
+        if (sim.convActNoted < 2) {
+          sim.convActNoted = 2;
+          sim.stageTransitionLabel = 'Sixteen segments locking around the star';
+          sim.stageTransitionAlpha = 1.0;
+        }
         sim.convBlend = lerp(0.30, 1.0, smootherstep(act1Dur, act2End, sim.convClock));
         sim.convAwaken = smootherstep(act2End - 3.5, act2End, sim.convClock) * 0.25;
         sim.convTilt = damp(sim.convTilt, 0, 2.0, dt);
       } else if (sim.convClock < act3End) {
         sim.convAct = 3;
+        if (sim.convActNoted < 3) {
+          sim.convActNoted = 3;
+          sim.stageTransitionLabel = 'Reforging the fallen star · core stabilized';
+          sim.stageTransitionAlpha = 1.0;
+        }
         sim.convBlend = 1.0;
         const a3 = (sim.convClock - act2End) / (act3End - act2End);
         const awakenEnv = sin(clamp(a3, 0, 1) * PI);
@@ -754,41 +777,55 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
         // Slow, stately unified living rotation & subtle harmonic precession of the assembled 16-piece Vessel!
         sim.convUnifiedSpin += dt * 0.11 * smoothstep(0.0, 0.25, a3) * (1.0 - smoothstep(0.78, 1.0, a3));
         sim.convTilt = damp(sim.convTilt, sin(a3 * TAU) * (6.5 * DEG) * awakenEnv, 1.6, dt);
+        // Reforging cools instability stress & balances the star into serene Zenith
+        sim.history.instabTime = max(0, sim.history.instabTime - dt * 2.5);
       } else if (sim.convClock < act4End) {
         if (sim.convAct !== 4) {
-          // Pre-transition smoothly into Dormancy AT THE START of 12s Act 4 -> ZERO post-Convergence snap!
+          // Pre-transition smoothly into Ignition AT THE START of 15s Act 4 -> warm rekindled sweep, ZERO snap!
           sim.convAct = 4;
-          sim.requestedStage = 0;
-          setActiveStage(sim, 0);
+          sim.convActNoted = 4;
+          sim.requestedStage = 1;
+          setActiveStage(sim, 1);
+          sim.stageTransitionLabel = 'Star rekindled · reserve surging into vaults';
+          sim.stageTransitionAlpha = 1.0;
         }
         const rT = smootherstep(act3End, act4End, sim.convClock);
         sim.convBlend = 1.0 - rT;
         sim.convAwaken = damp(sim.convAwaken, 0, 2.0, dt);
         sim.convTilt = damp(sim.convTilt, 0, 2.2, dt);
+        // Real conserved mechanical payoff: 55% of Vessel charge surges back into Vault Reserve!
         const targetCharge = lerp(1.0, 0.22, rT);
         const rel = max(0, sim.vesselCharge - targetCharge);
-        sim.vesselCharge -= rel;
-        sim.ledger.vesselReleased += rel;
-        if (sim.convClock > act3End + 3.5 && sim.stageTransitionAlpha < 0.2) {
-          sim.stageTransitionLabel = 'Sovereign Vessel uncoupling';
-          sim.stageTransitionAlpha = 0.85;
+        if (rel > 0) {
+          sim.vesselCharge -= rel;
+          const toRes = min(max(0, 1.0 - sim.reserve), rel * 0.55);
+          sim.reserve += toRes;
+          sim.ledger.vesselReleased += (rel - toRes);
+          for (let vi = 0; vi < 3; vi++) sim.vaultActivity[vi] = max(sim.vaultActivity[vi], 0.72 * (1 - rT));
         }
       } else {
         const rem = max(0, sim.vesselCharge - 0.22);
-        sim.vesselCharge -= rem;
-        sim.ledger.vesselReleased += rem;
+        if (rem > 0) {
+          sim.vesselCharge -= rem;
+          const toRes = min(max(0, 1.0 - sim.reserve), rem * 0.55);
+          sim.reserve += toRes;
+          sim.ledger.vesselReleased += (rem - toRes);
+        }
         sim.convActive = false;
         sim.convAborting = false;
         sim.convClock = 0;
         sim.convBlend = 0;
         sim.convAct = 0;
+        sim.convActNoted = 0;
         sim.convAwaken = 0;
         sim.convTilt = 0;
         sim.convUnifiedSpin = 0;
+        sim.vesselConvLocked = false;
         sim.history.flaresEndured = 0;
-        if (sim.stage !== 0) {
-          sim.requestedStage = 0;
-          setActiveStage(sim, 0);
+        sim.history.instabTime = 0;
+        if (sim.stage !== 1) {
+          sim.requestedStage = 1;
+          setActiveStage(sim, 1);
         }
         if (hooks && hooks.onConvergenceEnd) hooks.onConvergenceEnd(sim);
       }
@@ -1050,9 +1087,19 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
     dr.pulse = dr.deploy * (0.68 + 0.32 * sin(sim.time * 2.8 + d * 1.05)) * (1.0 - wDorm * 0.7);
   }
 
-  // 5F. Sovereign Vessel spin progression (smooth deceleration & resumption — ZERO abrupt post-Convergence snap!)
-  const vSpeed = convSlow * wake;
+  // 5F. Sovereign Vessel spin coasts smoothly to exact 0 BEFORE azT starts (cv=0.24) -> ZERO Convergence branch-cut snap!
+  const vSpeed = (1.0 - smootherstep(0.0, 0.23, cv)) * wake;
   sim.vesselSpin += dt * vSpeed;
+  if (cv >= 0.232 && !sim.vesselConvLocked) {
+    sim.vesselConvLocked = true;
+    for (let i = 0; i < VESSEL_SPECS.length; i++) {
+      const sp = VESSEL_SPECS[i];
+      const normAz = sp.normAz + sim.vesselSpin * sp.normSpeed;
+      sim.vesselConvDelta[i] = ((sp.convAz - normAz + PI) % TAU + TAU) % TAU - PI;
+    }
+  } else if (cv < 0.22 && sim.vesselConvLocked) {
+    sim.vesselConvLocked = false;
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 6. AUTHORITATIVE TRANSFORM SYNC (BEFORE OPTICAL LOS & ENERGY TRANSFERS!)
@@ -1372,25 +1419,31 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
       const activePairs = [];
       for (let tIdx = 0; tIdx < 6; tIdx++) {
         const tip = tr.annealTips[tIdx];
-        let bestV = -1, bestD = 78.0, bestRecv = null;
+        // Pre-filter and sort by distance so we test nearest receivers first and break immediately (~4-5x faster!)
+        const nearList = [];
         for (let v = 0; v < VESSEL_SPECS.length; v++) {
           const recv = tr.vesselRecv[v];
           const d = V3.dist(tip, recv);
-          if (d < bestD) {
-            const occ = checkOpticalPath(tip, recv, sim, {
-              ignoreInnerSector: tIdx,
-              ignoreVessel: v,
-              ignoreShuttles: true,
-              ignoreAllCollectors: true,
-              ignoreAllPolar: true,
-              ignoreAllVaults: true,
-              beamRadius: 0.28,
-              tMin: 0.03,
-              tMax: 0.97
-            });
-            if (occ.clear) {
-              bestD = d; bestV = v; bestRecv = recv;
-            }
+          if (d < 78.0) nearList.push({ v, d, recv });
+        }
+        nearList.sort((a, b) => a.d - b.d);
+        let bestV = -1, bestD = 78.0, bestRecv = null;
+        for (let k = 0; k < nearList.length; k++) {
+          const cand = nearList[k];
+          const occ = checkOpticalPath(tip, cand.recv, sim, {
+            ignoreInnerSector: tIdx,
+            ignoreVessel: cand.v,
+            ignoreShuttles: true,
+            ignoreAllCollectors: true,
+            ignoreAllPolar: true,
+            ignoreAllVaults: true,
+            beamRadius: 0.28,
+            tMin: 0.03,
+            tMax: 0.97
+          });
+          if (occ.clear) {
+            bestD = cand.d; bestV = cand.v; bestRecv = cand.recv;
+            break;
           }
         }
         if (bestV >= 0) {
@@ -1438,20 +1491,31 @@ export function stepSimulation(sim, dt, hooks = null, rng = Math.random) {
     if (sim.vesselCharge >= 0.995 && calmWeight > 0.72) {
       sim.convActive = true;
       sim.convAborting = false;
-      sim.postAbortStage = 0;
+      sim.postAbortStage = 1;
       sim.convClock = 0;
       sim.convAct = 1;
+      sim.convActNoted = 0;
       sim.convCount++;
       sim.convVariant = chooseConvVariant(sim);
       sim.dischargeQueued = false;
+      sim.vesselConvLocked = false;
       if (hooks && hooks.onConvergenceStart) hooks.onConvergenceStart(sim);
     }
   }
 
-  // 7G. Narrow-Phase LOS-Validated Internal Sovereign Heart-Binding Veins (ZERO dead-end Polar Loom laser!)
+  // 7G. Narrow-Phase LOS-Validated Internal Sovereign Heart-Binding Veins (skips outer bodies -> zero lag spike!)
   if (cv > 0.25) {
     const pushConvLink = (from, to, kind, opts) => {
-      const res = checkOpticalPath(from, to, sim, { beamRadius: 0.25, tMin: 0.04, tMax: 0.96, ...opts });
+      const res = checkOpticalPath(from, to, sim, {
+        beamRadius: 0.25,
+        tMin: 0.04,
+        tMax: 0.96,
+        ignoreShuttles: true,
+        ignoreAllCollectors: true,
+        ignoreAllPolar: true,
+        ignoreAllVaults: true,
+        ...opts
+      });
       if (res.clear) sim.convLinks.push({ from, to, kind, ignore: opts });
     };
     // Short internal golden heart-binding veins linking the full-size golden star to the 6 assembled Meridian Staves
@@ -1640,14 +1704,13 @@ export function updateTransforms(sim) {
   for (let i = 0; i < VESSEL_SPECS.length; i++) {
     const sp = VESSEL_SPECS[i];
     const normAz = sp.normAz + sim.vesselSpin * sp.normSpeed;
-    const convTargetAz = sp.convAz + sim.convUnifiedSpin;
-    let dAz = ((convTargetAz - normAz + PI) % TAU + TAU) % TAU - PI;
     const isPoleHalo = sp.kind === 'vesselCrown' || sp.kind === 'vesselKeel';
     const isWing = sp.kind === 'vesselWing';
 
-    // Seamless return: azT hits exact 0.0 by cv = 0.24 while normAz is still decelerated -> ZERO post-Convergence snap!
+    // Unwrapped locked delta (never modulo-wraps mid-Convergence!) -> C2-smooth, ZERO teleport/glitch!
     const azT = isWing ? wingMoveT : isPoleHalo ? crownMove : em;
-    const az = normAz + dAz * azT;
+    const lockedDelta = sim.vesselConvDelta ? sim.vesselConvDelta[i] : (((sp.convAz - normAz + PI) % TAU + TAU) % TAU - PI);
+    const az = normAz + (lockedDelta + sim.convUnifiedSpin) * azT;
 
     let pos, qOrient;
     if (isPoleHalo) {

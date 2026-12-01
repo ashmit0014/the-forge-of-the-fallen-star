@@ -342,13 +342,18 @@ class MockAudioContext {
 globalThis.window = { AudioContext: MockAudioContext };
 globalThis.document = { hidden: false, addEventListener() {} };
 
-// 1. Test Live AudioEngine WITH Embedded Offline ElevenLabs Assets
+// 1. Test Live AudioEngine (with embedded offline stems if present, otherwise procedural fallback)
+const hasOfflineAssets = fs.existsSync(path.join(HERE, '..', 'src', 'audio_assets.js'));
 const liveAudio = createAudioEngine();
 const liveSim = createSimulation(true);
 liveAudio.setEnabled(true);
 await new Promise(r => setTimeout(r, 40)); // Allow async decodeAudioData promises to resolve
-if (!liveAudio.state.usingOfflineAssets || liveAudio.state.decodedCount !== 6) {
-  throw new Error(`Expected 6 decoded offline ElevenLabs stems, got count=${liveAudio.state.decodedCount}, active=${liveAudio.state.usingOfflineAssets}`);
+if (hasOfflineAssets) {
+  if (!liveAudio.state.usingOfflineAssets || liveAudio.state.decodedCount !== 6) {
+    throw new Error(`Expected 6 decoded offline ElevenLabs stems, got count=${liveAudio.state.decodedCount}, active=${liveAudio.state.usingOfflineAssets}`);
+  }
+} else if (liveAudio.state.usingOfflineAssets) {
+  throw new Error('Expected procedural Web Audio fallback when src/audio_assets.js is absent');
 }
 const camWide = [400, 120, 220], camClose = [95, 25, 55];
 
@@ -388,7 +393,7 @@ if (liveAudio.running) throw new Error('Expected suspended AudioContext when ena
 liveAudio.setPaused(false);
 liveAudio.dispose();
 
-// 2. Test MIT-Only Procedural Fallback Path (null asset pack)
+// 2. Test Procedural-Only Fallback Path (null asset pack)
 const fallbackAudio = createAudioEngine(null);
 fallbackAudio.setEnabled(true);
 fallbackAudio.update(liveSim, evalEnvironment(liveSim), camWide, [0, 0, 0]);
@@ -396,7 +401,11 @@ fallbackAudio.onFlare(camClose, [55, 20, 15]);
 fallbackAudio.onConvergenceStart(camWide);
 fallbackAudio.dispose();
 
-console.log(`Offline ElevenLabs Assets Decoded       : ${liveAudio.state.decodedCount}/6 stems [PASS]`);
-console.log(`Live Runtime AudioEngine Smoke Test     : ${paramCalls} finite AudioParam calls, ${paramErrors} errors (offline + procedural fallback) [PASS]`);
+if (hasOfflineAssets) {
+  console.log(`Offline ElevenLabs Assets Decoded       : ${liveAudio.state.decodedCount}/6 stems [PASS]`);
+} else {
+  console.log(`Procedural Web Audio Fallback           : active (src/audio_assets.js omitted) [PASS]`);
+}
+console.log(`Live Runtime AudioEngine Smoke Test     : ${paramCalls} finite AudioParam calls, ${paramErrors} errors [PASS]`);
 console.log('NOTE: Spectral/AudioParam/decode checks verify technical continuity; human-ear listening on physical speakers/headphones remains an unautomated verification step.');
 if (wrapDelta >= 0.01 || r2.scorePct < 80 || paramErrors > 0) process.exit(1);
