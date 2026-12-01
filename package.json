@@ -1,0 +1,14 @@
+{
+  "name": "the-forge-of-the-fallen-star",
+  "version": "7.1.0",
+  "type": "module",
+  "description": "The Forge of the Fallen Star — Interactive zero-dependency WebGL 2 voxel simulation and adaptive spatial audio artwork",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node tests/verify_kinematics.mjs"
+  },
+  "license": "MIT"
+}
