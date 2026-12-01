@@ -48,7 +48,7 @@ An ancient orbital engine built around a dying star. Concentric rings, articulat
 Requires **Node.js 18+** (no `npm install` or external packages required):
 
 ```bash
-node build.mjs                         # Builds self-contained index.html from src/ (uses procedural Web Audio fallback)
+node build.mjs                         # Builds self-contained minified index.html from src/
 ```
 
 Then open `index.html` directly in any WebGL 2-capable desktop or mobile browser.
@@ -58,12 +58,12 @@ Then open `index.html` directly in any WebGL 2-capable desktop or mobile browser
 ```bash
 node tests/verify_kinematics.mjs       # 94-body / 4,371-pair clearance, joints, optical & conservation audit
 node tests/adversarial_mech_audit.mjs  # GPU-buffer vs voxel grid match & multi-seed stress suite
-node tests/render_audio_mixes.mjs      # AudioParam safety, spectral continuity & fallback smoke test
+node tests/render_audio_mixes.mjs      # AudioParam safety, stem decode & spectral continuity audit
 ```
 
 ---
 
 ## Licensing
 
-- **Source & Artwork:** Source-Available — All Rights Reserved. See [`LICENSE`](LICENSE) for full terms (public viewing and personal local execution permitted; no redistribution, cloning for republication, or commercial use).
-- **Embedded Audio:** Standalone ElevenLabs audio stems (`src/audio_assets.js`) are excluded from this repository. Embedded audio compiled into the live `index.html` release is governed by [`AUDIO_LICENSE.md`](AUDIO_LICENSE.md); local builds via `node build.mjs` automatically use the procedural Web Audio fallback.
+- **Source Code (MIT License):** `src/*.js` (excluding `src/audio_assets.js`), `src/style.css`, `build.mjs`, `tests/*.mjs`, and documentation are licensed under the **MIT License** ([`LICENSE`](LICENSE)).
+- **Audio Assets (All Rights Reserved — Excluded from MIT):** `src/audio_assets.js` and the compiled audio payload in `index.html` are **All Rights Reserved** and excluded from the MIT License (see [`AUDIO_LICENSE.md`](AUDIO_LICENSE.md)). Delete `src/audio_assets.js` before running `node build.mjs` to generate a 100% MIT-licensed procedural Web Audio build.

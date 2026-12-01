@@ -1,36 +1,33 @@
-Source-Available License — All Rights Reserved
+MIT License
 
-Copyright (c) 2026 Ashmit (ashmit0014). All rights reserved.
+Copyright (c) 2026 Ashmit (ashmit0014)
 
-This repository contains the source code, shaders, procedural geometry,
-simulation, styles, build script, tests, and documentation for
-"The Forge of the Fallen Star" (the "Software").
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Permitted Uses:
-- Public viewing and reading of the source code and the live GitHub Pages
-  preview.
-- Downloading and running the Software locally on your own device strictly
-  for personal, non-commercial viewing, study, or evaluation.
-
-Prohibited Uses:
-- No redistribution, republishing, hosting, mirroring, or cloning for
-  redistribution of the Software, in whole or in part, in source or compiled
-  form.
-- No creation or distribution of derivative works, forks for republication,
-  or extraction of shaders, geometry, audio, or simulation code for use in
-  other projects.
-- No commercial use, resale, sublicensing, or inclusion in paid or
-  ad-supported products or services without prior written permission from the
-  copyright holder.
-
-Embedded Audio Notice:
-Embedded audio payloads compiled into the live index.html build are
-additionally governed by AUDIO_LICENSE.md (combined-artwork-only terms;
-standalone stems are excluded from this repository).
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
-LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
-OR OTHER DEALINGS IN THE SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+Scope Note — Audio Assets (All Rights Reserved, Excluded from MIT):
+The MIT License above applies strictly to the original source code, shaders,
+procedural geometry, simulation, styles, build script, tests, and documentation
+(`src/*.js` excluding `src/audio_assets.js`, `src/style.css`, `build.mjs`,
+`tests/*.mjs`, and `docs/`).
+
+`src/audio_assets.js` and the compiled audio payload embedded in `index.html`
+are ALL RIGHTS RESERVED and are explicitly excluded from the MIT License
+(see `AUDIO_LICENSE.md`). Delete `src/audio_assets.js` before running
+`node build.mjs` to produce a 100% MIT-licensed procedural-audio build.

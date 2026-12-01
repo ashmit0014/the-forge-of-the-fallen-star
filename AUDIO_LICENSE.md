@@ -1,15 +1,15 @@
-# Embedded Audio Asset Notice
+# Audio Asset License Notice (All Rights Reserved)
 
-*The Forge of the Fallen Star* is released under a **Source-Available (All Rights Reserved)** license (see [`LICENSE`](LICENSE)). Public viewing and personal local execution are permitted; redistribution, cloning for republication, derivative distribution, and commercial use are not permitted.
+The source code of *The Forge of the Fallen Star* (`src/*.js` excluding `src/audio_assets.js`, `src/style.css`, `build.mjs`, and `tests/*.mjs`) is licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
 
-## Embedded Audio Assets (Live `index.html` Build)
+## Embedded Audio Assets (`src/audio_assets.js` and compiled payload in `index.html`)
 
-The bespoke instrumental music stems and gravitic/cosmic sound effects compiled into the live single-file `index.html` (GitHub Pages release) are **not** included as standalone source files in this repository (`src/audio_assets.js` is gitignored and kept private) and are **not** licensed as a standalone audio library or reusable sound pack.
+The bespoke instrumental music stems and gravitic/cosmic sound effects contained in `src/audio_assets.js` and compiled into the live single-file `index.html` are **All Rights Reserved** and are **explicitly excluded from the MIT License**.
 
-- **Provenance:** Generated specifically for *The Forge of the Fallen Star* using ElevenLabs instrumental music and sound effect models, then trimmed, loop-crossfaded, loudness-normalized, and compressed offline for 100% local playback with zero runtime API calls or external requests.
-- **Permitted Use (Combined Artwork Only):** Embedded strictly as an integrated component of the interactive visual artwork *The Forge of the Fallen Star* for personal viewing and local playback.
-- **Prohibited Uses:** Do **not** extract, isolate, redistribute, mirror, sublicense, or publish these audio assets as standalone audio files, sample packs, sound libraries, streaming tracks, or training datasets, and do **not** use them commercially.
+- **Ownership & Provenance:** Generated specifically for *The Forge of the Fallen Star* under a paid ElevenLabs plan with perpetual rights held by the author, then trimmed, loop-crossfaded, loudness-normalized, and compressed offline for 100% local playback with zero runtime API calls or external requests.
+- **Permitted Use (Combined Artwork Only):** Included strictly as an integrated component of *The Forge of the Fallen Star* for viewing and listening to the live artwork and personal local playback.
+- **Prohibited Uses:** Do **not** extract, isolate, redistribute, mirror, sublicense under MIT or any other open-source license, or reuse these audio assets as standalone audio files, sample packs, sound libraries, streaming tracks, or training datasets without prior written permission from the copyright holder.
 
-## Local Builds & Procedural Web Audio Fallback
+## 100% MIT Procedural Web Audio Build
 
-`src/audio.js` includes a complete, self-contained **procedural Web Audio synthesizer fallback** (dark D-Phrygian contrabass/organ score, spatial structural hums, gravitic swells, and convergence chimes). Running `node build.mjs` locally without `src/audio_assets.js` automatically builds a self-contained `index.html` powered entirely by procedural Web Audio synthesis.
+`src/audio.js` includes a complete, self-contained **procedural Web Audio synthesizer fallback** (dark D-Phrygian contrabass/organ score, spatial structural hums, gravitic swells, and convergence chimes). Delete `src/audio_assets.js` before running `node build.mjs` to build a 100% MIT-licensed `index.html` powered solely by procedural Web Audio synthesis.
