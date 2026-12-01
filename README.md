@@ -2,10 +2,10 @@
 
 An interactive, 100% offline **WebGL 2** procedural voxel megastructure simulation and adaptive spatial audio artwork.
 
-**[▶ Launch Live Preview](https://ashmit0014.github.io/the-forge-of-the-fallen-star/)**
+**[▶ Launch Live Preview](https://sear-x.github.io/the-forge-of-the-fallen-star/)**
 
 <p align="center">
-  <a href="https://ashmit0014.github.io/the-forge-of-the-fallen-star/">
+  <a href="https://sear-x.github.io/the-forge-of-the-fallen-star/">
     <img src="docs/media/hero.gif" alt="The Forge of the Fallen Star — live orbiting voxel megastructure" width="960">
   </a>
 </p>
